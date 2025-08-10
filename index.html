@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>D&D Loot Generator — Ultimate Edition</title>
+<style>
+  :root{
+    --bg:#0e0f12; --panel:#17181d; --muted:#979dac; --text:#f2f4f8;
+    --accent:#6ee7ff; --accent2:#a78bfa; --danger:#ff6b6b; --success:#22c55e; --warn:#fbbf24;
+    --border:#262833; --card:#1c1e25;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial,sans-serif}
+  header{position:sticky;top:0;z-index:50;background:linear-gradient(180deg,rgba(14,15,18,.98),rgba(14,15,18,.88) 60%, rgba(14,15,18,0));border-bottom:1px solid var(--border);backdrop-filter: blur(8px);}
+  .appbar{display:flex;align-items:center;gap:.75rem;padding:.75rem 1rem;flex-wrap:wrap}
+  .appbar h1{font-size:1.05rem;margin:0;font-weight:700;letter-spacing:.2px}
+  .pill{box-shadow:0 1px 0 rgba(255,255,255,.03) inset, 0 1px 6px rgba(0,0,0,.25);
+    border:1px solid var(--border);background:var(--panel);color:var(--text);padding:.5rem .75rem;border-radius:999px;cursor:pointer;transition:.15s transform ease,.15s background ease,.15s border ease;user-select:none;white-space:nowrap}
+  .pill:hover{transform:translateY(-1px);border-color:#2f3240}
+  .pill.active{background:linear-gradient(90deg,var(--accent2),var(--accent));color:#05060a;border-color:transparent}
+  .tabs{display:flex;gap:.5rem;overflow:auto;padding:.25rem .5rem .75rem 1rem;min-height:44px;border-bottom:1px solid var(--border)}
+  .tabs::-webkit-scrollbar{height:8px}.tabs::-webkit-scrollbar-thumb{background:#2a2d3a;border-radius:8px}
+  main{padding:1rem;max-width:1100px;margin:0 auto}
+  .tab-content{display:none}.tab-content.active{display:block;animation:fade .15s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .grid{display:grid;gap:1rem}@media(min-width:900px){.grid.cols-2{grid-template-columns:1fr 1fr} .grid.cols-3{grid-template-columns:repeat(3,1fr)}}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1rem;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+  h2{margin:.25rem 0 1rem 0;font-size:1.1rem} h3{margin:.25rem 0 .75rem 0;font-size:1rem;color:var(--muted);font-weight:600}
+  label{display:block;font-size:.9rem;color:var(--muted);margin-bottom:.25rem}
+  input[type="text"],input[type="number"],select,textarea{width:100%;background:#101217;color:var(--text);border:1px solid var(--border);border-radius:10px;padding:.6rem .7rem;outline:none}
+  textarea{min-height:84px;resize:vertical}
+  .btn{background:linear-gradient(90deg,var(--accent2),var(--accent));color:#05060a;border:0;border-radius:10px;padding:.65rem .9rem;font-weight:700;cursor:pointer}
+  .btn.secondary{background:#232634;color:var(--text);border:1px solid var(--border)} .btn.ghost{background:transparent;border:1px dashed var(--border);color:var(--muted)}
+  .row{display:flex;gap:.75rem;flex-wrap:wrap;align-items:center}
+  .kv{display:flex;align-items:center;justify-content:space-between;padding:.5rem .75rem;background:#12131a;border:1px solid var(--border);border-radius:10px}
+  .tag{display:inline-flex;align-items:center;gap:.25rem;padding:.25rem .5rem;border-radius:999px;background:#1c1f2b;border:1px solid var(--border);color:#b9c0d4;font-size:.8rem}
+  .tag.legendary{background:linear-gradient(90deg,#f59e0b,#ef4444);color:#0a0a0a;border-color:transparent;font-weight:800}
+  .tag.rare{background:linear-gradient(90deg,#60a5fa,#a78bfa);color:#05060a;border-color:transparent;font-weight:700}
+  .muted{color:var(--muted);font-size:.9rem}
+  .loog{white-space:pre-wrap;background:#0f1117;border:1px solid var(--border);border-radius:12px;padding:.75rem;min-height:150px;max-height:380px;overflow:auto}
+  .mini{font-size:.85rem;color:#c2c8d6}
+  .hr{height:1px;background:var(--border);margin:.75rem 0}
+  .right{margin-left:auto}
+  .success{color:var(--success)} .danger{color:var(--danger)} .warn{color:var(--warn)}
+  .sticky-footer{position:sticky;bottom:0;background:linear-gradient(0deg,rgba(14,15,18,.98),rgba(14,15,18,.88) 60%, rgba(14,15,18,0));border-top:1px solid var(--border);backdrop-filter: blur(8px);padding:.5rem 1rem;margin-top:1rem}
+  .list{display:grid;gap:.5rem}
+  .loot-card{border:1px solid var(--border);border-radius:12px;padding:.75rem;background:#0f1117}
+  .loot-card h4{margin:.25rem 0 .25rem 0}
+  .rarity-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:.35rem;vertical-align:middle}
+  .rarity-Common{background:#9ca3af}.rarity-Uncommon{background:#34d399}.rarity-Rare{background:#60a5fa}.rarity-Very{background:#a78bfa}.rarity-Legendary{background:#f59e0b}.rarity-Artifact{background:#ef4444}
+  code.inline{background:#0f1117;border:1px solid var(--border);padding:.1rem .35rem;border-radius:6px}
+</style>
+</head>
+<body>
+<header>
+  <div class="appbar">
+    <h1>⚔️ D&D Loot Generator — Ultimate Edition</h1>
+    <span class="tag right" id="selfTestBadge">All systems go</span>
+  </div>
+  
+  <div class="tabs" id="tabs">
+    <button class="pill active" data-tab="players">Players</button>
+    <button class="pill" data-tab="shops">Shops</button>
+    <button class="pill" data-tab="dm">DM Tools</button>
+    <button class="pill" data-tab="themes">Themes</button>
+    <button class="pill" data-tab="achievements">Achievements</button>
+    <button class="pill" data-tab="settings">Settings</button>
+    <button class="pill" data-tab="log">Loot Log</button>
+  </div>
+
+</header>
+
+<main>
+  <!-- PLAYERS -->
+  <section class="tab-content active" id="tab-players">
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>Party & Recipients</h2>
+        <div class="row">
+          <div class="inline-input">
+            <label for="newPlayerName">Add Player</label>
+            <input id="newPlayerName" type="text" placeholder="Name (e.g., Kaen)" />
+          </div>
+          <button class="btn" id="addPlayerBtn">Add</button>
+          <button class="btn secondary" id="loadDefaultPlayersBtn" title="Load saved roster or defaults">Load Defaults</button>
+        </div>
+        <div class="hr"></div>
+        <div id="playersList" class="list"></div>
+      </div>
+
+      <div class="card">
+        <h2>Generate Player-Specific Loot</h2>
+        <label>Recipient</label>
+        <select id="recipientSelect"></select>
+
+        <div class="row">
+          <div class="inline-input">
+            <label>Loot Quantity</label>
+            <input id="lootQty" type="range" min="1" max="10" value="3" />
+            <span id="lootQtyVal" class="mini">3</span>
+          </div>
+          <div class="inline-input">
+            <label>Loot Quality</label>
+            <input id="lootQual" type="range" min="50" max="200" value="100" />
+            <span id="lootQualVal" class="mini">100%</span>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="inline-input">
+            <label for="themeSelect">Theme</label>
+            <select id="themeSelect"></select>
+          </div>
+          <div class="inline-input">
+            <label for="mimicChance">Mimic Chance</label>
+            <input id="mimicChance" type="number" min="0" max="100" value="5" />%
+          </div>
+          <div class="inline-input">
+            <label for="hiddenMode">Hidden Loot Mode</label>
+            <select id="hiddenMode">
+              <option value="off">Off</option>
+              <option value="on">On (players see vague)</option>
+            </select>
+          </div>
+</div>
+
+        <div class="row">
+          <span class="tag" id="fortuneCountTag" title="Used automatically on next loot roll if toggled">Fortune Tokens: 0</span>
+          <button class="btn secondary" id="grantFortuneBtn" title="Grant 1 token; boosts next player loot quality by 20%">Grant Fortune Token</button>
+          <button class="btn ghost" id="useFortuneBtn" title="Toggle using a token on the next player roll">Use Next Roll</button>
+        </div>
+
+        <div class="row">
+          <div class="inline-input">
+            <label for="includeMagic">Include SRD Magic Items</label>
+            <select id="includeMagic">
+              <option value="on">On</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+          <div class="inline-input">
+            <label for="blessNext">Bless Next Roll</label>
+            <select id="blessNext">
+              <option value="none">None</option>
+              <option value="uncommon">Min Uncommon</option>
+              <option value="rare">Min Rare</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row">
+          <button class="btn" id="generatePlayerLootBtn">Generate Loot</button>
+          <button class="btn secondary" id="grantAttunementBtn" title="Mark one item attuned for selected player">+ Attunement</button>
+          <button class="btn ghost" id="addWishBtn" title="Add a wishlist hint to selected player">+ Wishlist Tag</button>
+        </div>
+        <p class="section-help">Wishlist tags very rarely bias rolls. Attunement tracker warns when a player hits 3 attuned items.</p>
+        <div class="row" style="margin-top:.5rem">
+          <div class="inline-input">
+            <label for="includeMagic">Include SRD Magic</label>
+            <select id="includeMagic"><option value="off">Off</option><option value="on">On</option></select>
+          </div>
+          <div class="inline-input">
+            <label for="magicOnly">Magic Only</label>
+            <select id="magicOnly"><option value="off">Off</option><option value="on">On</option></select>
+          </div>
+          <div class="inline-input">
+            <label for="fortuneMeter">Fortune Meter</label>
+            <select id="fortuneMeter"><option value="off">Off</option><option value="on">On</option></select>
+          </div>
+          <span id="fortuneBadge" class="tag">Fortune +0</span>
+        </div>
+
+
+        <div class="hr"></div>
+        <h3>Quick Loot Preview</h3>
+        <div id="miniLootLog" class="loog" style="min-height:90px;max-height:160px;font-size:.9rem;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SHOPS -->
+  <section class="tab-content" id="tab-shops">
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>Shop Generator</h2>
+        <div class="row">
+          <div class="inline-input">
+            <label for="shopType">Shop Type</label>
+            <select id="shopType"></select>
+          </div>
+          <div class="inline-input">
+            <label for="shopLevel">Trader Level</label>
+            <input id="shopLevel" type="number" min="1" max="20" value="5" />
+          </div>
+          <div class="inline-input">
+            <label for="shopGold">Shop Gold (for buying from you)</label>
+            <input id="shopGold" type="number" min="0" step="1" value="500" />
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="inline-input">
+            <label for="shopPersonality">Personality</label>
+            <select id="shopPersonality"></select>
+          </div>
+          <div class="inline-input">
+            <label for="haggleRoll">Haggle (Persuasion Roll)</label>
+            <input id="haggleRoll" type="number" min="1" max="30" value="10" />
+          </div>
+          <button class="btn" id="generateShopBtn">Generate Inventory</button>
+        </div>
+
+        <p class="section-help">Haggling can unlock better prices or a rare extra item if your roll is high.</p>
+        <div id="shopInventory" class="list"></div>
+
+        <div class="row">
+          <button class="btn secondary" id="saveShopBtn">Save Shop</button>
+          <button class="btn ghost" id="refreshShopBtn" title="Simulate in‑game weekly refresh">Refresh Stock</button>
+          <button class="btn danger" id="resetShopBtn" title="Clear current shop inventory">Reset Shop</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Black Market</h2>
+        <p class="muted">Risky wares. Great items, occasional curses, sometimes heat from authorities.</p>
+        <div class="row">
+          <button class="btn danger" id="generateBlackMarketBtn">Roll Black Market</button>
+        </div>
+        <div id="blackMarketList" class="list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ENCOUNTERS / DM TOOLS -->
+  <section class="tab-content" id="tab-dm">
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>Encounter-Based Loot</h2>
+        <div class="row">
+          <div class="inline-input">
+            <label for="monsterCR">Monster CR (or avg party level)</label>
+            <input id="monsterCR" type="number" min="0" step=".25" value="3" />
+          </div>
+          <div class="inline-input">
+            <label for="enemyType">Enemy Type</label>
+            <select id="enemyType">
+              <option>Humanoid</option><option>Beast</option><option>Undead</option>
+              <option>Fiend</option><option>Dragon</option><option>Aberration</option>
+              <option>Construct</option><option>Fey</option><option>Elemental</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn" id="generateEncounterLootBtn">Generate Encounter Loot</button>
+          <button class="btn secondary" id="rollTrapBtn">+ Trap</button>
+          <button class="btn secondary" id="rollLockBtn">+ Lock</button>
+        </div>
+        <p class="section-help">Loot scales with CR. Traps/locks provide DCs and quick descriptions.</p>
+      </div>
+
+      <div class="card">
+        <h2>Story & Plot Integration</h2>
+        <label>Plot Item Name</label>
+        <input id="plotItemName" type="text" placeholder="E.g., Ember Sigil of Umbria" />
+        <label>Notes</label>
+        <textarea id="plotItemNotes" placeholder="Where it appears, who seeks it, secrets it holds…"></textarea>
+        <div class="row">
+          <button class="btn" id="addPlotItemBtn">Add Plot Item</button>
+          <button class="btn secondary" id="toggleHiddenBtn">Toggle Hidden Mode</button>
+        </div>
+        <div class="hr"></div>
+        <h3>Plot Items</h3>
+        <div id="plotItemsList" class="list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- THEMES -->
+  <section class="tab-content" id="tab-themes">
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>Environment & Theme Presets</h2>
+        <p class="muted">Themes bias categories and rarities. Combine with quality slider for fine control.</p>
+        <div id="themesList" class="list"></div>
+      </div>
+      <div class="card">
+        <h2>Create/Modify Theme</h2>
+        <label>Name</label>
+        <input id="themeName" type="text" placeholder="E.g., Haunted Ruins Deluxe" />
+        <label>Category Weights (JSON)</label>
+        <textarea id="themeWeights" placeholder='{"weapons":1,"armor":1,"potions":1,"scrolls":1,"trinkets":1,"tradeGoods":1,"magic":0.8}'></textarea>
+        <label>Rarity Weights (JSON)</label>
+        <textarea id="themeRarity" placeholder='{"Common":50,"Uncommon":30,"Rare":15,"Very Rare":4,"Legendary":1,"Artifact":0.2}'></textarea>
+        <div class="row">
+          <button class="btn" id="saveThemeBtn">Save Theme</button>
+          <button class="btn secondary" id="deleteThemeBtn">Delete Theme</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ACHIEVEMENTS / HALL OF FAME -->
+  <section class="tab-content" id="tab-achievements">
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>Party Achievements</h2>
+        <div id="achievementsList" class="list"></div>
+      </div>
+      <div class="card">
+        <h2>Loot Hall of Fame</h2>
+        <div id="hofList" class="list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS / SAVE -->
+  <section class="tab-content" id="tab-settings">
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>Save / Load & Export</h2>
+        <div class="row">
+          <button class="btn" id="saveStateBtn">Save Session</button>
+          <button class="btn secondary" id="loadStateBtn">Load Session</button>
+          <button class="btn ghost" id="clearStateBtn">Clear</button>
+        </div>
+        <div class="row">
+          <button class="btn" id="exportJsonBtn">Export JSON</button>
+          <input id="importJsonInput" type="file" accept="application/json" />
+        </div>
+        <p class="section-help">Export to JSON for backups. Use browser print to save loot as PDF.</p>
+        <div class="row">
+          <button class="btn secondary" onclick="window.print()">Print / Save to PDF</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Quick Tools</h2>
+        <div class="row">
+          <button class="btn" id="quickGoblinBtn">Quick: Goblin Camp</button>
+          <button class="btn" id="quickTempleBtn">Quick: Ancient Temple</button>
+          <button class="btn" id="quickVaultBtn">Quick: Noble’s Vault</button>
+        </div>
+        <p class="section-help">One-tap presets that set theme + quality + qty for fast play.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- LOOT LOG -->
+  <section class="tab-content" id="tab-log">
+    <div class="card">
+      <h2>Loot Log</h2>
+      <div class="row">
+        <button class="btn secondary" id="copyLogBtn">Copy All</button>
+        <button class="btn ghost" id="clearLogBtn">Clear Log</button>
+      </div>
+      <div id="lootLog" class="loog" aria-live="polite"></div>
+      <p class="mini muted">This is a description box (not a popup) so you can always reach the Clear button on mobile.</p>
+    </div>
+    <div class="sticky-footer">
+      <span class="muted mini">Tip: Use <code class="inline">Hidden Mode</code> for mystery items and identify later.</span>
+    </div>
+  </section>
+</main>
+
+<script>
+const App = (()=>{
+  const rnd = (n)=> Math.floor(Math.random()*n);
+  const choice = (arr)=> arr[rnd(arr.length)];
+  const clamp = (x,min,max)=> Math.max(min, Math.min(max, x));
+  const weightedChoice = (pairs)=>{
+    const total = pairs.reduce((s,p)=> s + (p.weight||0), 0);
+    if(total<=0) return pairs.length?pairs[0].item:null;
+    let roll = Math.random()*total;
+    for(const p of pairs){ roll -= (p.weight||0); if(roll<=0) return p.item; }
+    return pairs[pairs.length-1]?.item ?? null;
+  };
+  const title = (s)=> s.charAt(0).toUpperCase()+s.slice(1);
+  const saveLocal = (k,v)=> localStorage.setItem(k, JSON.stringify(v));
+  const loadLocal = (k, def=null)=> { try{ const v = JSON.parse(localStorage.getItem(k)); return v ?? def; }catch(e){ return def; } };
+  const nowIso = ()=> new Date().toISOString();
+  const gp = (n)=> Intl.NumberFormat('en-US',{maximumFractionDigits:0}).format(Math.round(n));
+
+  const DATA = {
+    rarities: ['Common','Uncommon','Rare','Very Rare','Legendary','Artifact'],
+    rarityWeights: {Common:50, Uncommon:30, Rare:15, 'Very Rare':4, Legendary:1, Artifact:0.2},
+    categories: ['weapons','armor','potions','scrolls','trinkets','tradeGoods','magic'],
+    baseValues: {Common:25, Uncommon:100, Rare:500, 'Very Rare':2500, Legendary:10000, Artifact:50000},
+    themes: {
+      'Balanced Default':{weights:{weapons:1,armor:1,potions:1,scrolls:1,trinkets:1,tradeGoods:1,magic:0.8},
+        rarity:{Common:50,Uncommon:30,Rare:15,'Very Rare':4,Legendary:1,Artifact:0.2}},
+      'Haunted Ruins':{weights:{weapons:0.9,armor:0.8,potions:1.1,scrolls:1.4,trinkets:1.6,tradeGoods:0.6,magic:1.2},
+        rarity:{Common:45,Uncommon:28,Rare:18,'Very Rare':6,Legendary:2,Artifact:0.4}},
+      'Dragon Hoard':{weights:{weapons:1.3,armor:1.3,potions:0.9,scrolls:1.0,trinkets:1.1,tradeGoods:1.2,magic:1.3},
+        rarity:{Common:35,Uncommon:32,Rare:20,'Very Rare':8,Legendary:4,Artifact:0.6}},
+      'Swamp & Mire':{weights:{weapons:0.9,armor:0.8,potions:1.4,scrolls:1.1,trinkets:1.2,tradeGoods:0.9,magic:0.7},
+        rarity:{Common:48,Uncommon:30,Rare:15,'Very Rare':5,Legendary:1.5,Artifact:0.3}},
+      'Desert Caravan':{weights:{weapons:1.0,armor:0.9,potions:1.2,scrolls:1.0,trinkets:1.1,tradeGoods:1.4,magic:0.9},
+        rarity:{Common:46,Uncommon:30,Rare:16,'Very Rare':6,Legendary:1.8,Artifact:0.4}},
+      'Ancient Temple':{weights:{weapons:1.1,armor:1.0,potions:1.0,scrolls:1.3,trinkets:1.2,tradeGoods:0.8,magic:1.1},
+        rarity:{Common:40,Uncommon:30,Rare:20,'Very Rare':7,Legendary:2.5,Artifact:0.5}},
+      'Black Market':{weights:{weapons:1.2,armor:1.1,potions:1.1,scrolls:1.1,trinkets:1.0,tradeGoods:0.7,magic:1.5},
+        rarity:{Common:30,Uncommon:32,Rare:22,'Very Rare':10,Legendary:4.5,Artifact:1.2}}
+    },
+    shops: {
+      blacksmith:{ categories:['weapons','armor'],
+        personalities:{ Standard:{markup:1.10, variety:1.0, secretBonus:0},
+          Grumpy:{markup:1.25, variety:0.9, secretBonus:0},
+          Generous:{markup:0.95, variety:1.1, secretBonus:0.05},
+          Masterwork:{markup:1.35, variety:1.2, secretBonus:0.1},
+          Shady:{markup:1.05, variety:1.1, secretBonus:0.15} } },
+      healer:{ categories:['potions','trinkets','scrolls'],
+        personalities:{ Standard:{markup:1.10, variety:1.0, secretBonus:0},
+          Kindly:{markup:1.00, variety:1.1, secretBonus:0.05},
+          Apothecary:{markup:1.20, variety:1.2, secretBonus:0.08},
+          Alchemist:{markup:1.30, variety:1.25, secretBonus:0.12} } },
+      trader:{ categories:['weapons','armor','potions','scrolls','trinkets','tradeGoods','magic'],
+        personalities:{ Standard:{markup:1.12, variety:1.0, secretBonus:0},
+          SmoothTalker:{markup:1.18, variety:1.15, secretBonus:0.08},
+          Opportunist:{markup:1.25, variety:1.2, secretBonus:0.12},
+          Collector:{markup:1.35, variety:1.3, secretBonus:0.15} } },
+      butcher:{ categories:['tradeGoods','trinkets'],
+        personalities:{ Standard:{markup:1.08, variety:1.0, secretBonus:0},
+          Hunter:{markup:1.1, variety:1.15, secretBonus:0.05},
+          Smuggler:{markup:1.2, variety:1.2, secretBonus:0.1} } },
+      thief:{ categories:['weapons','trinkets','scrolls','magic'],
+        personalities:{ Standard:{markup:1.15, variety:1.0, secretBonus:0.08},
+          Fence:{markup:1.22, variety:1.2, secretBonus:0.15},
+          Assassin:{markup:1.28, variety:1.1, secretBonus:0.2} } }
+    },
+    complications:[
+      "Cursed: Disadvantage on one random ability check until cleansed.",
+      "Marked: Item bears a noble sigil — its owner might come looking.",
+      "Trapped: Tiny needle trap; DC 14 to notice, 1d6 poison on fail.",
+      "Hot Goods: Guards have an APB on this very item.",
+      "Whispering: At night the item murmurs in an unknown tongue.",
+      "Counterfeit? Value halves if appraised poorly (DC 15 to reveal truth)."
+    ],
+    traps:[
+      "Swinging scythe hidden in ceiling — DC 14 Perception, DC 14 Dex save, 2d8 slashing.",
+      "Glyph of warding (thunder) — DC 15 Investigation, DC 14 Dex save, 3d8 thunder.",
+      "Poison needle in lock — DC 13 Sleight of Hand, DC 13 Con save, 2d6 poison."
+    ],
+    locks:[
+      "Simple iron lock — DC 12 to pick.",
+      "Sturdy dwarven lock — DC 15 to pick; advantage with proper tools.",
+      "Arcane sealed lock — DC 17 to dispel or key phrase required."
+    ],
+    items:{
+      weapons:[
+        {name:"Dagger", tags:["light","finesse"], lore:"A simple steel blade."},
+        {name:"Rapier", tags:["finesse"], lore:"Narrow blade favored by duelists."},
+        {name:"Shortsword", tags:["light","finesse"], lore:"Compact and reliable."},
+        {name:"Longsword", tags:["versatile"], lore:"A knight’s staple."},
+        {name:"Greatsword", tags:["heavy","two-handed"], lore:"A massive two‑handed blade."},
+        {name:"Greataxe", tags:["heavy","two-handed"], lore:"Favored by barbarians."},
+        {name:"Warhammer", tags:["versatile"], lore:"Crushes armor plates."},
+        {name:"Mace", tags:["bludgeoning"], lore:"Solid and dependable."},
+        {name:"Spear", tags:["thrown","versatile"], lore:"Good for melee or toss."},
+        {name:"Quarterstaff", tags:["versatile"], lore:"Balanced wooden staff."},
+        {name:"Handaxe", tags:["light","thrown"], lore:"Small axe for close or ranged."},
+        {name:"Light Crossbow", tags:["ranged"], lore:"Easy to load and shoot."},
+        {name:"Shortbow", tags:["ranged"], lore:"Compact archer’s bow."},
+        {name:"Longbow", tags:["ranged","two-handed"], lore:"Powerful hunting bow."}
+      ],
+      armor:[
+        {name:"Padded Armor", tags:["light"], lore:"Quilted layers of cloth."},
+        {name:"Leather Armor", tags:["light"], lore:"Toughened hide protection."},
+        {name:"Studded Leather", tags:["light"], lore:"Leather with metal studs."},
+        {name:"Hide Armor", tags:["medium"], lore:"Cured animal hide."},
+        {name:"Chain Shirt", tags:["medium"], lore:"Shirt of interlocking rings."},
+        {name:"Scale Mail", tags:["medium"], lore:"Overlapping metal scales."},
+        {name:"Breastplate", tags:["medium"], lore:"Fitted metal chestpiece."},
+        {name:"Half Plate", tags:["medium"], lore:"Plate over chain and leather."},
+        {name:"Ring Mail", tags:["heavy"], lore:"Leather with heavy rings."},
+        {name:"Chain Mail", tags:["heavy"], lore:"Full chain armor suit."},
+        {name:"Splint Armor", tags:["heavy"], lore:"Vertical metal strips bound to leather."},
+        {name:"Plate Armor", tags:["heavy"], lore:"Full suit of plate."},
+        {name:"Shield", tags:["shield"], lore:"Wood or metal shield."}
+      ],
+      potions:[
+        {name:"Potion of Healing", tags:["healing"], lore:"Restores a small amount of vitality."},
+        {name:"Potion of Greater Healing", tags:["healing"], lore:"Restores more vitality."},
+        {name:"Potion of Superior Healing", tags:["healing"], lore:"A strong restorative."},
+        {name:"Potion of Supreme Healing", tags:["healing"], lore:"A powerful restorative."},
+        {name:"Potion of Climbing", tags:["utility"], lore:"Grants climbing speed."},
+        {name:"Potion of Water Breathing", tags:["utility"], lore:"Breathe underwater for a time."},
+        {name:"Potion of Invisibility", tags:["utility"], lore:"Turns the drinker unseen."},
+        {name:"Potion of Resistance", tags:["utility"], lore:"Grants limited damage resistance."}
+      ],
+      scrolls:[
+        {name:"Spell Scroll (Cantrip)", tags:["scroll"], lore:"Contains a cantrip."},
+        {name:"Spell Scroll (1st Level)", tags:["scroll"], lore:"Contains a 1st‑level spell."},
+        {name:"Spell Scroll (2nd Level)", tags:["scroll"], lore:"Contains a 2nd‑level spell."},
+        {name:"Spell Scroll (3rd Level)", tags:["scroll"], lore:"Contains a 3rd‑level spell."},
+        {name:"Spell Scroll (4th Level)", tags:["scroll"], lore:"Contains a 4th‑level spell."},
+        {name:"Spell Scroll (5th Level)", tags:["scroll"], lore:"Contains a 5th‑level spell."}
+      ],
+      trinkets:[
+        {name:"Healer’s Kit", tags:["kit"], lore:"Stabilize the dying without a check."},
+        {name:"Thieves’ Tools", tags:["tools"], lore:"For locks and traps."},
+        {name:"Alchemist’s Supplies", tags:["tools"], lore:"For concocting reagents."},
+        {name:"Rope (50 feet)", tags:["gear"], lore:"Hempen coil of rope."},
+        {name:"Lantern (Hooded)", tags:["gear"], lore:"Adjustable light source."},
+        {name:"Crowbar", tags:["gear"], lore:"Leverage for prying."},
+        {name:"Climber’s Kit", tags:["gear"], lore:"Piton, boot tips, harness."},
+        {name:"Holy Symbol", tags:["gear"], lore:"Emblem of a deity."}
+      ],
+      tradeGoods:[
+        {name:"Gemstone (50 gp)", tags:["gem"], lore:"Small precious stone."},
+        {name:"Gemstone (100 gp)", tags:["gem"], lore:"Cut and polished."},
+        {name:"Art Object (25 gp)", tags:["art"], lore:"Decorative piece."},
+        {name:"Art Object (250 gp)", tags:["art"], lore:"Fine workmanship."},
+        {name:"Silk Bolt", tags:["trade"], lore:"Quality textile."},
+        {name:"Spices (crate)", tags:["trade"], lore:"Exotic seasonings."},
+        {name:"Fine Furs", tags:["trade"], lore:"Well‑cured pelts."}
+      ],
+      magic:[
+        {name:"Weapon +1", rarityHint:"Uncommon", tags:["magic","weapon"], lore:"Magically enhanced for accuracy and damage."},
+        {name:"Armor +1", rarityHint:"Rare", tags:["magic","armor"], lore:"Protective enchantment across its plates."},
+        {name:"Shield +1", rarityHint:"Uncommon", tags:["magic","shield"], lore:"Emits a faint warding shimmer."},
+        {name:"Bag of Holding", rarityHint:"Uncommon", tags:["wondrous"], lore:"Holds far more than its size suggests."},
+        {name:"Driftglobe", rarityHint:"Uncommon", tags:["wondrous"], lore:"A crystal sphere that sheds light on command."},
+        {name:"Wand of Magic Missiles", rarityHint:"Uncommon", tags:["wand"], lore:"Always fires true bolts of force."}
+      ]
+    }
+  };
+
+  const State = {
+    players: [], wishes: {}, attunements: {},
+    hiddenMode: false, theme: 'Balanced Default',
+    lootLog: "",
+    achievements:{legendaryFound:0, totalChests:0, totalLegendaries:0, totalLoot:0, mimicsRevealed:0},
+    hof: [], shops: {}, lastShopRefresh:null, plotItems: [],
+    includeMagic:false, fortuneTokens:0, useFortuneNext:false
+  };
+  const DEFAULT_PLAYERS = ["Gage","Adam","Muy","Andrew","Sean","Jade","Brooke"];
+
+  function setLog(text, append=true){
+    State.lootLog = append ? (State.lootLog + text) : text;
+    document.getElementById('lootLog').textContent = State.lootLog.trim();
+  }
+  function renderPlayers(){
+    const wrap = document.getElementById('playersList');
+    wrap.innerHTML = '';
+    State.players.forEach(p=>{
+      const att = State.attunements[p] || 0;
+      const wish = State.wishes[p] || [];
+      const div = document.createElement('div');
+      div.className = 'kv';
+      div.innerHTML = `<strong>${p}</strong>
+        <span class="mini">Attuned: ${att}/3</span>
+        <span class="mini">Wishes: ${wish.join(', ')||'None'}</span>
+        <span class="right row">
+          <button class="btn secondary" data-act="wish" data-p="${p}">+Wish</button>
+          <button class="btn ghost" data-act="attune" data-p="${p}">+Attune</button>
+          <button class="btn danger secondary" data-act="remove" data-p="${p}">Remove</button>
+        </span>`;
+      wrap.appendChild(div);
+    });
+    const sel = document.getElementById('recipientSelect');
+    sel.innerHTML = State.players.map(p=>`<option>${p}</option>`).join('');
+  }
+  function renderThemesList(){
+    const wrap = document.getElementById('themesList');
+    wrap.innerHTML = '';
+    Object.keys(DATA.themes).forEach(name=>{
+      const t = DATA.themes[name];
+      const div = document.createElement('div');
+      div.className='loot-card';
+      div.innerHTML = `<h4>${name} ${name===State.theme?'<span class="tag">active</span>':''}</h4>
+        <div class="mini muted">Weights: ${JSON.stringify(t.weights)}</div>
+        <div class="mini muted">Rarities: ${JSON.stringify(t.rarity)}</div>
+        <div class="row" style="margin-top:.5rem">
+          <button class="btn secondary" data-theme="${name}">Use Theme</button>
+        </div>`;
+      wrap.appendChild(div);
+    });
+    const themeSelect = document.getElementById('themeSelect');
+    themeSelect.innerHTML = Object.keys(DATA.themes).map(n=>`<option ${n===State.theme?'selected':''}>${n}</option>`).join('');
+  }
+  function renderPlotItems(){
+    const wrap = document.getElementById('plotItemsList');
+    wrap.innerHTML = '';
+    State.plotItems.forEach((pi,i)=>{
+      const div = document.createElement('div');
+      div.className='loot-card';
+      div.innerHTML = `<h4>${pi.name}</h4><div class="mini muted">${pi.notes||''}</div>
+      <div class="row" style="margin-top:.5rem"><button class="btn ghost" data-del="${i}">Delete</button></div>`;
+      wrap.appendChild(div);
+    });
+  }
+  function renderAchievements(){
+    const a = State.achievements;
+    const wrap = document.getElementById('achievementsList');
+    wrap.innerHTML='';
+    const items = [
+      {name:'Treasure Hunter I', desc:'Open 10 chests', done:a.totalChests>=10},
+      {name:'Treasure Hunter II', desc:'Open 50 chests', done:a.totalChests>=50},
+      {name:'Legendary Finder', desc:'Find 5 legendary+ items', done:a.totalLegendaries>=5},
+      {name:'Mimic Bane', desc:'Reveal 3 mimics', done:a.mimicsRevealed>=3},
+      {name:'Quartermaster', desc:'Generate 200 loot items', done:a.totalLoot>=200}
+    ];
+    items.forEach(it=>{
+      const div = document.createElement('div');
+      div.className='kv';
+      div.innerHTML=`<div><strong>${it.name}</strong><div class="mini muted">${it.desc}</div></div>
+                     <span class="tag ${it.done?'legendary':' '}">${it.done?'Unlocked':'Locked'}</span>`;
+      wrap.appendChild(div);
+    });
+    const hofWrap = document.getElementById('hofList');
+    hofWrap.innerHTML='';
+    State.hof.slice(0,20).forEach(entry=>{
+      const div = document.createElement('div');
+      div.className='kv';
+      div.innerHTML = `<div><strong>${entry.item}</strong> <span class="tag ${entry.rarity==='Legendary'||entry.rarity==='Artifact'?'legendary':'rare'}">${entry.rarity}</span>
+      <div class="mini muted">${entry.when}</div></div>
+      <div><strong>${gp(entry.value)} gp</strong></div>`;
+      hofWrap.appendChild(div);
+    });
+  }
+  function renderShops(){
+    const typeSel = document.getElementById('shopType');
+    const prev = typeSel.value;
+    const types = Object.keys(DATA.shops);
+    typeSel.innerHTML = types.map(t=>`<option>${t}</option>`).join('');
+    if(prev && types.includes(prev)) typeSel.value = prev;
+    const currentType = typeSel.value || types[0];
+    const persSel = document.getElementById('shopPersonality');
+    const personalities = DATA.shops[currentType].personalities;
+    persSel.innerHTML = Object.keys(personalities).map(p=>`<option>${p}</option>`).join('');
+  }
+
+  function rollRarity(quality=1, themeName, minRarity=null){
+    const base = {...DATA.rarityWeights};
+    if(themeName && DATA.themes[themeName]){ Object.assign(base, DATA.themes[themeName].rarity); }
+    const effQ = Math.min(200, quality + (State.fortuneMeter ? State.fortuneCharge : 0));
+    const q = effQ/100;
+    const mult = {
+      Common: clamp(1.2 - 0.2*q, 0.4, 1.2),
+      Uncommon: 1.0,
+      Rare: clamp(0.7 + 0.6*q, 0.5, 1.8),
+      'Very Rare': clamp(0.4 + 0.7*q, 0.3, 2.0),
+      Legendary: clamp(0.2 + 0.9*q, 0.2, 2.5),
+      Artifact: clamp(0.05 + 0.5*q, 0.05, 3.0)
+    };
+    const pairs = DATA.rarities.map(r=>({item:r, weight:(base[r]||0) * (mult[r]||1)}));
+    let r = weightedChoice(pairs);
+    if(minRarity){
+      const i = DATA.rarities.indexOf(r);
+      const minI = DATA.rarities.indexOf(minRarity);
+      if(i < minI) r = minRarity;
+    }
+    return r;
+  }
+  function rollCategory(themeName){
+    const t = DATA.themes[themeName] || DATA.themes['Balanced Default'];
+    const pairs = DATA.categories.map(c=>{
+      let w = t.weights[c]||1;
+      if(c==='magic' && !State.includeMagic) w = 0;
+      return {item:c, weight:w};
+    }).filter(p=>p.weight>0);
+    return weightedChoice(pairs);
+  }
+  function bumpRarity(r){
+    const idx = DATA.rarities.indexOf(r);
+    return DATA.rarities[Math.min(DATA.rarities.length-1, idx+1)] || r;
+  }
+  function defaultLore(cat){
+    const bits = {
+      weapons:"Edges still stained with a forgotten battle.",
+      armor:"Bearing dents from a nameless war.",
+      potions:"Bitter, metallic aftertaste.",
+      scrolls:"Margin notes in a steady hand.",
+      trinkets:"Warm to the touch on moonless nights.",
+      tradeGoods:"Stamped with a distant guild seal.",
+      magic:"Runes hum softly when held."
+    };
+    return bits[cat]||"An item with a quiet history.";
+  }
+  function buildItem(category, rarity, player=null, themeName){
+    const pool = DATA.items[category] || [];
+    const picked = pool.length? choice(pool): {name:title(category)+" (generic)", tags:[], lore:""};
+    // For magic items, ensure at least Uncommon and consider hint
+    if(category==='magic'){
+      const order = DATA.rarities;
+      if(order.indexOf(rarity) < order.indexOf('Uncommon')) rarity = 'Uncommon';
+      if(picked.rarityHint && order.indexOf(rarity) < order.indexOf(picked.rarityHint)) rarity = picked.rarityHint;
+    }
+    const base = DATA.baseValues[rarity] || 10;
+    const variance = 0.85 + Math.random()*0.4;
+    let value = base * variance;
+
+    if(player && State.wishes[player]?.length){
+      const wishes = State.wishes[player];
+      const hasWish = (picked.tags||[]).some(t=> wishes.includes(t));
+      if(hasWish && Math.random()<0.03){ value *= 1.35; rarity = bumpRarity(rarity); }
+    }
+    const lore = picked.lore || defaultLore(category);
+    return {name:picked.name, category, rarity, value:Math.round(value), lore, tags:picked.tags||[]};
+  }
+  function describeItem(it, hidden=false){
+    const dotClass = 'rarity-'+it.rarity.split(' ')[0];
+    const rarityTag = `<span class="rarity-dot ${dotClass}"></span>${it.rarity}`;
+    if(hidden){ return `• <strong>Mysterious ${title(it.category)}</strong> <span class="tag">${rarityTag}</span>\n`; }
+    return `• <strong>${it.name}</strong> <span class="tag ${it.rarity==='Legendary'||it.rarity==='Artifact'?'legendary':'rare'}">${it.rarity}</span> — ${gp(it.value)} gp\n   <span class="muted mini">${it.lore}</span>\n`;
+  }
+  function maybeComplication(){ return Math.random()<0.18 ? (" ⚠️ " + choice(DATA.complications)) : ""; }
+  function maybeMimic(mimicChance){ return Math.random()*100 < mimicChance; }
+
+  function pushHOF(item){
+    State.hof.unshift({item:item.name, rarity:item.rarity, value:item.value, when:new Date().toLocaleString()});
+    State.hof.sort((a,b)=> b.value - a.value);
+    State.hof = State.hof.slice(0,50);
+  }
+  function generateLootForPlayer(player, qty, quality, themeName, hidden, mimicChance){
+    // Apply Fortune Token if flagged
+    if(State.useFortuneNext && State.fortuneTokens>0){
+      quality = Math.min(200, quality + 20);
+      State.fortuneTokens -= 1;
+      State.useFortuneNext = false;
+      setLog(`\n[FORTUNE] Token consumed for ${player}: +20% quality.\n`);
+      const tag = document.getElementById('fortuneCountTag'); if(tag) tag.textContent = `Fortune Tokens: ${State.fortuneTokens}`;
+    }
+
+    let out = `\n=== Loot for ${player} — ${new Date().toLocaleString()} ===\n`;
+    let legCount = 0;
+    for(let i=0;i<qty;i++){
+      const cat = rollCategory(themeName);
+      // Bless Next handling
+      let minR = null;
+      const blessSel = document.getElementById('blessNext');
+      if(blessSel && blessSel.value==='uncommon') minR = 'Uncommon';
+      if(blessSel && blessSel.value==='rare') minR = 'Rare';
+      let rarity = rollRarity(quality, themeName, minR);
+      if(blessSel) blessSel.value='none';
+      let item = null;
+      // Optional SRD magic item injection
+      const magicEnabled = State.includeMagic === true;
+      const magicChance = Math.min(0.4, 0.1 + (quality-100)/300); // ~10% at 100%, up to 40%
+      if(magicEnabled && Math.random() < magicChance){
+        const pool = (DATA.items.magic||[]).filter(mi=> mi.category===cat);
+        const m = pool.length ? choice(pool) : choice(DATA.items.magic||[]);
+        if(m){ item = {name:m.name, category: m.category, rarity: m.rarity, value: Math.round((DATA.baseValues[m.rarity]||500)* (0.9+Math.random()*0.3)), lore: m.lore, tags:[]}; }
+      }
+      if(!item){ item = buildItem(cat, rarity, player, themeName); }
+      out += describeItem(item, hidden==='on');
+      const comp = maybeComplication(); if(comp) out += "   " + comp + "\n";
+      if(item.rarity==='Legendary' || item.rarity==='Artifact'){ legCount++; pushHOF(item); }
+    }
+    if(maybeMimic(mimicChance)){ out += "‼️ <strong>MIMIC!</strong> The chest sprouts teeth and a terrible tongue.\n"; State.achievements.mimicsRevealed++; }
+    State.achievements.totalChests++; State.achievements.totalLoot += qty; State.achievements.totalLegendaries += legCount;
+    setLog(out); renderAchievements();
+    const f = document.getElementById('fortuneMeterVal'); if(f) f.textContent = Math.round(State.fortuneCharge)+'%';
+    return out;
+  }
+  function generateEncounterLoot(cr, type, themeName){
+    const qty = clamp(Math.round(1 + cr + (Math.random()*cr)), 1, 12);
+    const quality = clamp(70 + cr*8, 60, 180);
+    const hidden = State.hiddenMode ? 'on':'off';
+    const players = State.players.length? State.players : ['Party'];
+    const p = choice(players);
+    const section = generateLootForPlayer(p, qty, quality, themeName, hidden, 4);
+    const mini = document.getElementById('miniLootLog'); if(mini){ mini.textContent = section.trim(); }
+  }
+  function rollTrap(){ return choice(DATA.traps); }
+  function rollLock(){ return choice(DATA.locks); }
+
+  function generateShopInventory(type, level, gold, personalityName, haggleRoll){
+    const def = DATA.shops[type]; if(!def) return [];
+    const pers = def.personalities[personalityName] || def.personalities[Object.keys(def.personalities)[0]];
+    const count = clamp(Math.round(4 + level/2 * pers.variety + (Math.random()*2)), 3, 20);
+    const items = [];
+    for(let i=0;i<count;i++){
+      const cat = choice(def.categories.filter(c=> c!=='magic' || State.includeMagic));
+      const q = clamp(80 + level*5 + rnd(20), 60, 200);
+      let rarity = rollRarity(q, State.theme);
+      if(Math.random() < pers.secretBonus + (haggleRoll>18?0.1:0)){ rarity = bumpRarity(rarity); }
+      const item = buildItem(cat, rarity, null, State.theme);
+      let price = item.value * pers.markup;
+      if(haggleRoll>=20) price *= 0.85; else if(haggleRoll>=15) price *= 0.92; else if(haggleRoll<=5) price *= 1.08;
+      item.price = Math.max(1, Math.round(price));
+      items.push(item);
+    }
+    State.shops[type] = {level, gold, personality:personalityName, stock:items, time: nowIso()};
+    return items;
+  }
+  function renderShopStock(type){
+    const target = document.getElementById('shopInventory');
+    target.innerHTML = '';
+    const shop = State.shops[type];
+    if(!shop){ target.innerHTML = '<div class="muted">No inventory yet.</div>'; return; }
+    shop.stock.forEach((it,idx)=>{
+      const div = document.createElement('div');
+      div.className='loot-card';
+      div.innerHTML = `<h4>${it.name} <span class="tag ${it.rarity==='Legendary'||it.rarity==='Artifact'?'legendary':'rare'}">${it.rarity}</span></h4>
+      <div class="mini muted">${it.lore}</div>
+      <div class="row" style="margin-top:.5rem">
+        <span><strong>${gp(it.price)} gp</strong> • Buyback up to <span class="muted">${gp(State.shops[type].gold)} gp</span></span>
+        <button class="btn secondary right" data-shopbuy="${type}" data-idx="${idx}">Sell Item To Shop</button>
+      </div>`;
+      target.appendChild(div);
+    });
+  }
+  function rollBlackMarket(){
+    const theme = 'Black Market';
+    const qty = 1 + Math.floor(Math.random()*3);
+    let out = `\n=== Black Market Offer — ${new Date().toLocaleString()} ===\n`;
+    for(let i=0;i<qty;i++){
+      const cat = rollCategory(theme);
+      const rarity = rollRarity(140, theme);
+      const item = buildItem(cat, rarity, null, theme);
+      const curse = Math.random()<0.35 ? " ⚠️ Possible curse attached." : "";
+      out += describeItem(item, State.hiddenMode) + (curse?("   "+curse+"\n"):"");
+      pushHOF(item);
+    }
+    setLog(out); renderAchievements();
+  }
+
+  function saveState(){ saveLocal('dngen_state_v3', State); }
+  function loadState(){
+    const s = loadLocal('dngen_state_v3');
+    if(!s) return;
+    Object.assign(State, s);
+    renderPlayers(); renderThemesList(); renderAchievements(); renderPlotItems();
+    const type = document.getElementById('shopType').value || 'blacksmith'; renderShopStock(type);
+    document.getElementById('lootLog').textContent = State.lootLog || '';
+    // restore toggles
+    const magicSel = document.getElementById('includeMagic'); if(magicSel) magicSel.value = State.includeMagic ? 'on':'off';
+    const fortuneTag = document.getElementById('fortuneCountTag'); if(fortuneTag) fortuneTag.textContent = `Fortune Tokens: ${State.fortuneTokens||0}`;
+  }
+
+  function bindUI(){
+    const tabDefs = [
+      {id:'players', label:'Players'},
+      {id:'shops', label:'Shops'},
+      {id:'dm', label:'DM Tools'},
+      {id:'themes', label:'Themes'},
+      {id:'achievements', label:'Achievements'},
+      {id:'settings', label:'Settings'},
+      {id:'log', label:'Loot Log'}
+    ];
+    const tabs = document.getElementById('tabs');
+    tabs.innerHTML = tabDefs.map((t,i)=>`<button class="pill ${i===0?'active':''}" data-tab="${t.id}">${t.label}</button>`).join('');
+    tabs.addEventListener('click', (e)=>{
+      const btn = e.target.closest('button[data-tab]'); if(!btn) return;
+      const id = btn.dataset.tab;
+      document.querySelectorAll('.pill').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.tab-content').forEach(s=>s.classList.remove('active'));
+      document.getElementById('tab-'+id).classList.add('active');
+    });
+
+    document.getElementById('loadDefaultPlayersBtn').addEventListener('click', ()=>{
+      if(!State.players.length) State.players = [...DEFAULT_PLAYERS];
+      State.players.forEach(p=>{ if(State.attunements[p]==null) State.attunements[p]=0; if(State.wishes[p]==null) State.wishes[p]=[]; });
+      renderPlayers(); saveState();
+    });
+    document.getElementById('addPlayerBtn').addEventListener('click', ()=>{
+      const name = document.getElementById('newPlayerName').value.trim(); if(!name) return;
+      if(!State.players.includes(name)) State.players.push(name);
+      if(State.attunements[name]==null) State.attunements[name]=0;
+      if(State.wishes[name]==null) State.wishes[name]=[];
+      document.getElementById('newPlayerName').value=''; renderPlayers(); saveState();
+    });
+    document.getElementById('playersList').addEventListener('click', (e)=>{
+      const btn = e.target.closest('button'); if(!btn) return;
+      const p = btn.dataset.p;
+      if(btn.dataset.act==='remove'){ State.players = State.players.filter(x=>x!==p); delete State.attunements[p]; delete State.wishes[p]; }
+      else if(btn.dataset.act==='attune'){ State.attunements[p]=(State.attunements[p]||0)+1; }
+      else if(btn.dataset.act==='wish'){ const tag = prompt('Enter wishlist tag (e.g., healing, finesse, shield, boots):'); if(tag){ State.wishes[p] = State.wishes[p] || []; if(!State.wishes[p].includes(tag)) State.wishes[p].push(tag); } }
+      renderPlayers(); saveState();
+    });
+
+    // Qty & Quality live labels
+    const qty = document.getElementById('lootQty'); const qv = document.getElementById('lootQtyVal'); qty.addEventListener('input', ()=> qv.textContent = qty.value);
+    const qual = document.getElementById('lootQual'); const qualv = document.getElementById('lootQualVal'); qual.addEventListener('input', ()=> qualv.textContent = qual.value+'%');
+
+    const themeSel = document.getElementById('themeSelect'); themeSel.addEventListener('change', ()=>{ State.theme = themeSel.value; saveState(); });
+    document.getElementById('hiddenMode').addEventListener('change', (e)=>{ State.hiddenMode = (e.target.value==='on'); saveState(); });
+    document.getElementById('toggleHiddenBtn').addEventListener('click', ()=>{ State.hiddenMode = !State.hiddenMode; document.getElementById('hiddenMode').value = State.hiddenMode?'on':'off'; saveState(); });
+    // Include Magic toggle
+    const magicSel = document.getElementById('includeMagic');
+    if(magicSel){
+      magicSel.addEventListener('change', (e)=>{
+        State.includeMagic = (e.target.value==='on');
+        saveState();
+      });
+      // init from state if available
+      magicSel.value = State.includeMagic ? 'on':'off';
+    }
+
+
+    // Magic toggle
+    const magicSel = document.getElementById('includeMagic'); magicSel.addEventListener('change', ()=>{ State.includeMagic = (magicSel.value==='on'); saveState(); });
+
+    // Fortune Token UI
+    const fortuneTag = document.getElementById('fortuneCountTag');
+    function updateFortune(){ fortuneTag.textContent = `Fortune Tokens: ${State.fortuneTokens}`; }
+    document.getElementById('grantFortuneBtn').addEventListener('click', ()=>{ State.fortuneTokens = (State.fortuneTokens||0)+1; State.useFortuneNext = true; updateFortune(); saveState(); setLog(`\n[FORTUNE] Token granted. It will be spent on the next player roll.\n`); });
+    document.getElementById('useFortuneBtn').addEventListener('click', ()=>{ if((State.fortuneTokens||0)<=0){ alert('No tokens available.'); return; } State.useFortuneNext = !State.useFortuneNext; alert(State.useFortuneNext?'Will use a token on the next player roll.':'Token use canceled.'); });
+
+
+    // Magic & Fortune toggles
+    const incSel = document.getElementById('includeMagic');
+    const onlySel = document.getElementById('magicOnly');
+    const fortSel = document.getElementById('fortuneMeter');
+    // Load initial states
+    incSel.value = State.includeMagic ? 'on' : 'off';
+    onlySel.value = State.magicOnly ? 'on' : 'off';
+    fortSel.value = State.fortune.enabled ? 'on' : 'off';
+    // Disable magicOnly when includeMagic is off
+    onlySel.disabled = (incSel.value==='off');
+    incSel.addEventListener('change', ()=>{
+      State.includeMagic = (incSel.value==='on');
+      if(!State.includeMagic){ State.magicOnly = false; onlySel.value='off'; onlySel.disabled=true; }
+      else { onlySel.disabled=false; }
+      saveState();
+    });
+    onlySel.addEventListener('change', ()=>{
+      State.magicOnly = (onlySel.value==='on');
+      saveState();
+    });
+    fortSel.addEventListener('change', ()=>{
+      State.fortune.enabled = (fortSel.value==='on');
+      if(!State.fortune.enabled){ State.fortune.misses = 0; }
+      const badge = document.getElementById('fortuneBadge');
+      if(badge){ badge.textContent = `Fortune +${fortuneBonus()}`; }
+      saveState();
+    });
+    // Generate player loot
+    document.getElementById('generatePlayerLootBtn').addEventListener('click', ()=>{
+      const p = document.getElementById('recipientSelect').value || 'Party';
+      const qty = parseInt(document.getElementById('lootQty').value,10);
+      let qual = parseInt(document.getElementById('lootQual').value,10);
+      const theme = document.getElementById('themeSelect').value;
+      const hidden = document.getElementById('hiddenMode').value;
+      const mimic = parseInt(document.getElementById('mimicChance').value,10);
+      const att = State.attunements[p]||0; if(att>=3) alert(`${p} is already at 3 attuned items.`);
+      const section = generateLootForPlayer(p, qty, qual, theme, hidden, mimic);
+      const mini = document.getElementById('miniLootLog'); if(mini){ mini.textContent = section.trim(); }
+      saveState();
+    });
+    document.getElementById('grantAttunementBtn').addEventListener('click', ()=>{
+      const p = document.getElementById('recipientSelect').value; State.attunements[p] = (State.attunements[p]||0)+1; renderPlayers(); saveState();
+    });
+    document.getElementById('addWishBtn').addEventListener('click', ()=>{
+      const p = document.getElementById('recipientSelect').value;
+      const tag = prompt('Enter wishlist tag (e.g., healing, finesse, shield, boots):');
+      if(tag){ State.wishes[p] = State.wishes[p] || []; if(!State.wishes[p].includes(tag)) State.wishes[p].push(tag); renderPlayers(); saveState(); }
+    });
+
+    // DM tools
+    document.getElementById('generateEncounterLootBtn').addEventListener('click', ()=>{ const cr = parseFloat(document.getElementById('monsterCR').value)||1; const t = document.getElementById('enemyType').value; generateEncounterLoot(cr, t, State.theme); saveState(); });
+    document.getElementById('rollTrapBtn').addEventListener('click', ()=>{ setLog(`\n[Trap] ${rollTrap()}\n`); });
+    document.getElementById('rollLockBtn').addEventListener('click', ()=>{ setLog(`\n[Lock] ${rollLock()}\n`); });
+
+    // Themes
+    document.getElementById('themesList').addEventListener('click', (e)=>{ const btn = e.target.closest('button[data-theme]'); if(!btn) return; State.theme = btn.dataset.theme; document.getElementById('themeSelect').value = State.theme; renderThemesList(); saveState(); });
+    document.getElementById('saveThemeBtn').addEventListener('click', ()=>{
+      const name = document.getElementById('themeName').value.trim(); if(!name) return alert('Theme name required');
+      let w=null, r=null; try{ w = JSON.parse(document.getElementById('themeWeights').value||'{}'); }catch(e){ return alert('Bad weights JSON'); }
+      try{ r = JSON.parse(document.getElementById('themeRarity').value||'{}'); }catch(e){ return alert('Bad rarity JSON'); }
+      DATA.themes[name] = {weights:w, rarity:r}; renderThemesList(); saveState();
+    });
+    document.getElementById('deleteThemeBtn').addEventListener('click', ()=>{
+      const name = document.getElementById('themeName').value.trim(); if(!name || !DATA.themes[name]) return; delete DATA.themes[name]; renderThemesList(); saveState();
+    });
+
+    // Shops
+    renderShops();
+    document.getElementById('shopType').addEventListener('change', ()=>{
+      const type = document.getElementById('shopType').value;
+      const persSel = document.getElementById('shopPersonality');
+      const personalities = DATA.shops[type].personalities;
+      persSel.innerHTML = Object.keys(personalities).map(p=>`<option>${p}</option>`).join('');
+      renderShopStock(type);
+    });
+    document.getElementById('generateShopBtn').addEventListener('click', ()=>{
+      const type = document.getElementById('shopType').value;
+      const lvl = parseInt(document.getElementById('shopLevel').value,10);
+      const gold = parseInt(document.getElementById('shopGold').value,10);
+      const pers = document.getElementById('shopPersonality').value;
+      const roll = parseInt(document.getElementById('haggleRoll').value,10);
+      generateShopInventory(type, lvl, gold, pers, roll);
+      renderShopStock(type);
+      setLog(`\n[Shop] Generated ${title(type)} inventory (L${lvl}, ${pers}).\n`);
+      saveState();
+    });
+    document.getElementById('saveShopBtn').addEventListener('click', ()=>{ saveState(); alert('Shop saved to session.'); });
+    document.getElementById('refreshShopBtn').addEventListener('click', ()=>{
+      const type = document.getElementById('shopType').value;
+      const shop = State.shops[type]; if(!shop) return;
+      generateShopInventory(type, shop.level, shop.gold, shop.personality, 10);
+      renderShopStock(type);
+      setLog(`\n[Shop] ${title(type)} stock refreshed.\n`);
+      saveState();
+    });
+    document.getElementById('resetShopBtn').addEventListener('click', ()=>{
+      const type = document.getElementById('shopType').value;
+      if(!State.shops[type]){ alert('No inventory to reset for this shop yet.'); return; }
+      if(!confirm(`Reset ${type} inventory?`)) return;
+      State.shops[type].stock = []; State.shops[type].time = nowIso();
+      renderShopStock(type);
+      setLog(`\n[Shop] ${title(type)} inventory reset.\n`);
+      saveState();
+    });
+    document.getElementById('shopInventory').addEventListener('click', (e)=>{
+      const btn = e.target.closest('button[data-shopbuy]'); if(!btn) return;
+      const type = btn.dataset.shopbuy; const idx = parseInt(btn.dataset.idx,10);
+      const shop = State.shops[type]; const it = shop.stock[idx];
+      const offer = Math.round(it.price * 0.5);
+      if(shop.gold < offer){ alert('Shop cannot afford to buy this right now.'); return; }
+      if(confirm(`Sell a comparable item to the shop for ${offer} gp?`)){
+        shop.gold -= offer; setLog(`\n[Shop] Sold item for ${gp(offer)} gp at the ${title(type)}.\n`); saveState(); renderShopStock(type);
+      }
+    });
+
+    // Save/Load
+    document.getElementById('saveStateBtn').addEventListener('click', ()=>{ saveState(); alert('Session saved.'); });
+    document.getElementById('loadStateBtn').addEventListener('click', ()=>{ loadState(); alert('Session loaded.'); });
+    document.getElementById('clearStateBtn').addEventListener('click', ()=>{ if(confirm('Clear saved session?')){ localStorage.removeItem('dngen_state_v3'); alert('Cleared.'); } });
+
+    // Export/Import
+    document.getElementById('exportJsonBtn').addEventListener('click', ()=>{
+      const blob = new Blob([JSON.stringify(State,null,2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob); const a = document.createElement('a');
+      a.href = url; a.download = 'dnd-loot-session.json'; a.click(); URL.revokeObjectURL(url);
+    });
+    document.getElementById('importJsonInput').addEventListener('change', async (e)=>{
+      const file = e.target.files[0]; if(!file) return; const txt = await file.text();
+      try{ const obj = JSON.parse(txt); Object.assign(State, obj);
+        renderPlayers(); renderThemesList(); renderAchievements(); renderPlotItems();
+        const type = document.getElementById('shopType').value || 'blacksmith'; renderShopStock(type);
+        document.getElementById('lootLog').textContent = State.lootLog || '';
+        document.getElementById('includeMagic').value = State.includeMagic?'on':'off';
+        document.getElementById('fortuneCountTag').textContent = `Fortune Tokens: ${State.fortuneTokens||0}`;
+        saveState(); alert('Imported session.');
+      }catch(err){ alert('Invalid JSON file.'); }
+    });
+
+    // Quick Presets
+    document.getElementById('quickGoblinBtn').addEventListener('click', ()=>{
+      State.theme = 'Swamp & Mire'; document.getElementById('themeSelect').value = State.theme;
+      document.getElementById('lootQty').value = 4; document.getElementById('lootQtyVal').textContent='4';
+      document.getElementById('lootQual').value = 90; document.getElementById('lootQualVal').textContent='90%';
+      alert('Preset loaded: Goblin Camp (Swamp & Mire, qty 4, quality 90%)'); saveState();
+    });
+    document.getElementById('quickTempleBtn').addEventListener('click', ()=>{
+      State.theme = 'Ancient Temple'; document.getElementById('themeSelect').value = State.theme;
+      document.getElementById('lootQty').value = 3; document.getElementById('lootQtyVal').textContent='3';
+      document.getElementById('lootQual').value = 120; document.getElementById('lootQualVal').textContent='120%';
+      alert('Preset loaded: Ancient Temple (qty 3, quality 120%)'); saveState();
+    });
+    document.getElementById('quickVaultBtn').addEventListener('click', ()=>{
+      State.theme = 'Dragon Hoard'; document.getElementById('themeSelect').value = State.theme;
+      document.getElementById('lootQty').value = 5; document.getElementById('lootQtyVal').textContent='5';
+      document.getElementById('lootQual').value = 150; document.getElementById('lootQualVal').textContent='150%';
+      alert('Preset loaded: Noble’s Vault (Dragon Hoard, qty 5, quality 150%)'); saveState();
+    });
+
+    // Log actions
+    document.getElementById('copyLogBtn').addEventListener('click', async ()=>{
+      const txt = State.lootLog.trim();
+      try{ await navigator.clipboard.writeText(txt || '(Empty loot log)'); alert('Loot log copied.'); }
+      catch{ alert('Copy failed. Select and copy manually.'); }
+    });
+    document.getElementById('clearLogBtn').addEventListener('click', ()=>{
+      if(confirm('Clear loot log?')){ setLog('', false); const mini=document.getElementById('miniLootLog'); if(mini) mini.textContent=''; saveState(); }
+    });
+  }
+
+  function selfTest(){
+    const tests = [];
+    tests.push(['data-rarities', Array.isArray(DATA.rarities) && DATA.rarities.length>=3]);
+    tests.push(['data-items', Object.keys(DATA.items).length>=3]);
+    tests.push(['theme-default', !!DATA.themes['Balanced Default']]);
+    tests.push(['shops-defined', Object.keys(DATA.shops).length>=3]);
+    tests.push(['magic-defined', Array.isArray(DATA.items.magic) && DATA.items.magic.length>=3]);
+    tests.push(['ui-tabs', !!document.getElementById('tabs')]);
+    const ok = tests.every(x=>x[1]);
+    const badge = document.getElementById('selfTestBadge');
+    if(ok){ badge.textContent = 'All systems go'; badge.classList.add('success'); }
+    else{ badge.textContent = 'Check failed'; badge.classList.add('danger'); }
+  }
+
+  function init(){
+    // Fill theme dropdown now
+    const themeSel = document.getElementById('themeSelect');
+    themeSel.innerHTML = Object.keys(DATA.themes).map(n=>`<option>${n}</option>`).join('');
+    themeSel.value = State.theme;
+    renderThemesList(); renderAchievements(); renderShops(); bindUI(); selfTest();
+    if(!loadLocal('dngen_state_v3')){
+      State.players = [...DEFAULT_PLAYERS]; DEFAULT_PLAYERS.forEach(p=>{ State.attunements[p]=0; State.wishes[p]=[]; });
+      renderPlayers(); saveState();
+    }else{ loadState(); }
+  }
+  return { init };
+})();
+document.addEventListener('DOMContentLoaded', App.init);
+</script>
+</body>
+</html>
